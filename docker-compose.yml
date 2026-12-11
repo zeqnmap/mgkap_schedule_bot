@@ -1,18 +1,32 @@
 services:
   bot:
-    build: .
+    build:
+      context: .
+      network: host
     container_name: mgkap_schedule_bot
     env_file: .env
+    environment:
+      BOT_BIND_HOST: 0.0.0.0
+      BOT_BIND_PORT: "8081"
+      BOT_DB_PATH: /data/bot.db
+      BOT_SCHEDULE_DIR: /app/schedules
     volumes:
       # Keep the SQLite database and its WAL sidecars in one durable directory.
-      - ./data:/data
-      - ./schedules:/app/schedules
+      - ${BOT_DATA_DIR:-./data}:/data
+      - ${BOT_SCHEDULES_DIR:-./schedules}:/app/schedules
     ports:
       - "127.0.0.1:8081:8081"
     networks:
       - schedule-bot
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
 networks:
   schedule-bot:
-    name: mgkap-schedule
+    external: true
+    name: ${BOT_NETWORK_NAME:-mgkap-schedule}
